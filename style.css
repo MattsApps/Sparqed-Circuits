@@ -73,6 +73,7 @@ button:disabled { opacity: 0.4; cursor: default; }
   color: var(--muted); font-size: 0.78em; text-align: center; line-height: 1.15;
 }
 .part-item:active { background: var(--accent-soft); }
+.part-item.armed { background: var(--accent-soft); box-shadow: inset 0 0 0 0.12em var(--accent); color: var(--accent); }
 .part-item svg { width: 100%; flex: 1; min-height: 0; pointer-events: none; }
 .part-item span { pointer-events: none; padding-top: 0.2em; }
 

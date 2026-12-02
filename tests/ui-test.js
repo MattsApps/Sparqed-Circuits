@@ -61,6 +61,19 @@ const val = (page, f) => page.evaluate(f);
     let bulbI = await val(page, () => Object.values(__sparqed.sim.parts).find(p => p.type === 'bulb').I);
     check(Math.abs(bulbI) > 0.3, `bulb lit: ${Math.abs(bulbI).toFixed(2)} A`);
 
+    // Tap-to-add: tap a drawer item, then tap a dot
+    {
+      const item = (await page.$$('.part-item'))[BULB];
+      const b = await item.boundingBox();
+      await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+      const armed = await page.evaluate(() => document.querySelector('.part-item.armed') !== null);
+      check(armed, 'tapping a drawer item picks it');
+      await tap(page, S, 16, 16);
+      const n = await val(page, () => __sparqed.state.parts.filter(p => p.x === 16 && p.y === 16).length);
+      const still = await page.evaluate(() => document.querySelector('.part-item.armed') !== null);
+      check(n === 1 && !still, 'tapping a dot placed it and unpicked the drawer');
+      await page.click('#undoBtn');
+    }
     // Test mode: flip the switch off and on
     await page.click('[data-mode="test"]');
     await tap(page, S, 9, 5);

@@ -20,6 +20,8 @@
   let showVoltage = true;
   let pending = null;                 // [x,y] anchor waiting for a second tap
   let drag = null;                    // active pointer drag
+  let armed = null;                   // part type picked by tapping the drawer, waiting for a tap on the board
+  let hover = null;                   // mouse-hover preview while a part is armed
   let sim = Sim.solve(state);
   let takeover = null;
   const undoStack = [];
@@ -293,8 +295,9 @@
         lb += `<g${dim(p.id)}${op}>${label}</g>`;
       }
       // Drag preview
-      if (drag && drag.preview && !drag.preview.off) {
-        const pr = drag.preview;
+      const pv = drag && drag.preview && !drag.preview.off ? drag.preview : (!drag && armed && hover ? hover : null);
+      if (pv) {
+        const pr = pv;
         const ghost = { id: '_preview', type: pr.type, x: pr.x, y: pr.y, rot: pr.rot, on: pr.on };
         const { body, label } = partSVG(ghost, null, style);
         const filter = pr.valid ? '' : ' style="filter:grayscale(1)"';
@@ -354,6 +357,16 @@
       }
       return;
     }
+    if (armed) {
+      const x = Math.round(p.x), y = Math.round(p.y);
+      if (canPlace(armed, x, y, 0, null)) {
+        pushUndo();
+        state.parts.push({ id: 'p' + state.nextId++, type: armed, x, y, rot: 0, on: true });
+        setArmed(null);
+        resim();
+      } else toast('There’s no room there');
+      return;
+    }
     if (pending) {
       const a = nearestAnchor(p, 0.6);
       if (a && !isPartCentre(a) && !same(a, pending)) addWire(pending, a);
@@ -384,13 +397,25 @@
     e.preventDefault();
     if (mode === 'test') { toast('Switch to Build to add parts'); return; }
     pending = null;
+    hover = null;
     drag = { kind: 'new', type, rot: 0, on: true, pointerId: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false, preview: null };
     dirty = true;
   }
 
   function onMove(e) {
+    if (!drag && armed && e.pointerType === 'mouse') {
+      const svg = viewUnder(e);
+      let h = null;
+      if (svg) {
+        const p = toGrid(svg, e);
+        const x = Math.round(p.x), y = Math.round(p.y);
+        if (x >= 0 && y >= 0 && x < N && y < N) h = { type: armed, rot: 0, on: true, x, y, off: false, valid: canPlace(armed, x, y, 0, null) };
+      }
+      if (JSON.stringify(h) !== JSON.stringify(hover)) { hover = h; dirty = true; }
+      return;
+    }
     if (!drag || e.pointerId !== drag.pointerId) return;
-    if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > moveThreshold()) drag.moved = true;
+    if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > moveThreshold()) { drag.moved = true; if (armed) setArmed(null); }
     if (!drag.moved) return;
     const svg = viewUnder(e);
     let preview = { type: drag.type, rot: drag.rot, on: drag.on, off: true };
@@ -430,8 +455,10 @@
         }
       } else toast('There’s no room there');
     } else {
-      if (!d.moved) toast('Drag a part onto the board');
-      else if (d.preview && !d.preview.off) {
+      if (!d.moved) {
+        if (armed === d.type) setArmed(null);
+        else { setArmed(d.type); toast('Now tap a dot on the board'); }
+      } else if (d.preview && !d.preview.off) {
         if (d.preview.valid) {
           pushUndo();
           state.parts.push({ id: 'p' + state.nextId++, type: d.type, x: d.preview.x, y: d.preview.y, rot: 0, on: true });
@@ -439,6 +466,14 @@
         } else toast('There’s no room there');
       }
     }
+    dirty = true;
+  }
+
+  function setArmed(type) {
+    armed = type;
+    hover = null;
+    if (type) pending = null;
+    drawerEl.querySelectorAll('.part-item').forEach(el => el.classList.toggle('armed', el.dataset.type === type));
     dirty = true;
   }
 
@@ -570,6 +605,7 @@
   for (const [type, name] of PARTS) {
     const item = document.createElement('div');
     item.className = 'part-item';
+    item.dataset.type = type;
     item.innerHTML = iconSVG(type, '-1.15 -0.85 2.3 1.7') + `<span>${name}</span>`;
     item.addEventListener('pointerdown', e => onDrawerDown(e, type));
     drawerEl.appendChild(item);
@@ -593,6 +629,7 @@
     if (takeover) return;
     mode = b.dataset.mode;
     pending = null;
+    setArmed(null);
     document.querySelectorAll('[data-mode]').forEach(x => x.classList.toggle('on', x === b));
     dirty = true;
   }));
@@ -606,7 +643,7 @@
   $('#takeoverUndo').addEventListener('click', undo);
   document.addEventListener('keydown', e => {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
-    if (e.key === 'Escape' && pending) { pending = null; dirty = true; }
+    if (e.key === 'Escape') { pending = null; setArmed(null); }
   });
 
   window.addEventListener('resize', layout);
