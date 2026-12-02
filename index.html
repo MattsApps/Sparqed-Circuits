@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>SparQED Circuits</title>
+<meta name="description" content="A free circuit simulator for students. Make it work on screen, then build it for real.">
+<meta name="theme-color" content="#1d3557">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SparQED">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <div class="brand">Spar<b>QED</b> Circuits</div>
+    <div class="group" role="group" aria-label="View">
+      <button data-view="board">Board</button>
+      <button data-view="both" class="on">Both</button>
+      <button data-view="schematic">Schematic</button>
+    </div>
+    <div class="group mode" role="group" aria-label="Mode">
+      <button data-mode="build" class="on">Build</button>
+      <button data-mode="test">Test</button>
+    </div>
+    <button id="voltBtn" class="toggle on" aria-pressed="true">Show voltage</button>
+    <button id="undoBtn" disabled>Undo</button>
+  </header>
+  <main id="main">
+    <aside id="drawer" aria-label="Parts"></aside>
+    <section id="views">
+      <div class="pane" id="boardPane"><svg id="boardSvg" class="view" data-style="board" viewBox="-1 -1 26 26" preserveAspectRatio="xMidYMid meet"></svg></div>
+      <div class="pane" id="schemPane"><svg id="schemSvg" class="view" data-style="schem" viewBox="-1 -1 26 26" preserveAspectRatio="xMidYMid meet"></svg></div>
+      <div id="takeover" hidden>
+        <div class="card">
+          <p id="takeoverText"></p>
+          <button id="takeoverUndo">Undo that</button>
+        </div>
+      </div>
+      <div id="toast" hidden></div>
+    </section>
+  </main>
+</div>
+<div id="ghost" hidden></div>
+<script src="sim.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
