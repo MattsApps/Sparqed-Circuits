@@ -1,4 +1,6 @@
-/* SparQED Circuits — interface (build 1: sandbox)
+/* SparQED Circuits
+ * © 2026 Targle’s Apps. All rights reserved.
+ * Interface (build 1: sandbox)
  * Sections: state & undo · geometry & hit tests · drawing · interaction ·
  * takeover · animation loop · layout · start-up.
  * The circuit model is shared by both views; each view just draws it in a

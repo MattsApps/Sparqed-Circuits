@@ -1,3 +1,4 @@
+/* © 2026 Targle’s Apps. All rights reserved. */
 /* SparQED Circuits — layout.
  * Sizes come from app.js, which measures the real screen and sets
  * --u (base unit, from the shorter screen side) and --gap. Nothing here
@@ -39,6 +40,7 @@ html, body {
 }
 .brand { font-weight: 600; color: var(--accent); margin-right: auto; letter-spacing: 0.01em; white-space: nowrap; }
 .brand b { color: #e07a1f; }
+.brand small { display: block; font-size: 0.6em; font-weight: 400; color: var(--muted); letter-spacing: 0; }
 button {
   font: inherit; color: var(--ink);
   background: var(--panel); border: 0.08em solid var(--line);

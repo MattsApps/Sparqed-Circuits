@@ -1,4 +1,6 @@
-/* SparQED Circuits — simulation engine (build 1)
+/* SparQED Circuits
+ * © 2026 Targle’s Apps. All rights reserved.
+ * Simulation engine (build 1)
  * Pure DC circuit solver using nodal analysis. No DOM access, so it can be
  * tested in Node:  node tests/sim-test.js
  *

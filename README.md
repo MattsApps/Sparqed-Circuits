@@ -18,3 +18,8 @@ Build 1: the sandbox engine. Plain HTML/CSS/JavaScript, no frameworks, no build 
 cd ~/Apps/sparqed-circuits && python3 -m http.server 8000
 ```
 Then open http://localhost:8000 in Chrome.
+
+## Copyright
+© 2026 Targle’s Apps. All rights reserved.
+
+The code is visible here so the app can be hosted on GitHub Pages, but it is not open source. No licence is granted to copy, modify or reuse any part of it.
