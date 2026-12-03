@@ -142,6 +142,16 @@ const val = (page, f) => page.evaluate(f);
     await page.screenshot({ path: `${out}/${vp.name}-short.png` });
     await page.click('#takeoverUndo');
 
+    // A crossing wire draws a hop and doesn't join
+    {
+      await wire(page, S, [6, 7], [6, 11]);      // crosses the bottom wire (12,9)-(4,9)
+      const hop = await page.evaluate(() => [...document.querySelectorAll('#boardSvg .wires path')].some(p => p.getAttribute('d').includes('A')));
+      const flowing = await val(page, () => Object.values(__sparqed.sim.wires).filter(w => w.flowing).length);
+      check(hop, 'crossing wire hops over');
+      await page.click('#undoBtn');
+      const flowing2 = await val(page, () => Object.values(__sparqed.sim.wires).filter(w => w.flowing).length);
+      check(flowing === flowing2, 'crossing did not change the circuit');
+    }
     // Views and voltage toggle
     await page.click('#voltBtn');
     await page.click('[data-view="schematic"]');

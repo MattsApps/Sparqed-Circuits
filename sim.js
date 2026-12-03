@@ -51,6 +51,34 @@
     return [[p.x - d[0], p.y - d[1]], [p.x + d[0], p.y + d[1]]];
   }
 
+  /**
+   * Wires join anything that sits on them, not just at their two ends: a part
+   * terminal or another wire's end lying on a wire's line splits it there.
+   * Two wires that merely cross do not join. Returns segments
+   * {id: '<wireId>#<n>', wireId, a, b}.
+   */
+  function splitWires(circuit) {
+    const pts = new Map();
+    const addP = pt => pts.set(key(pt), pt);
+    circuit.parts.forEach(p => terminals(p).forEach(addP));
+    circuit.wires.forEach(w => { addP(w.a); addP(w.b); });
+    const segs = [];
+    for (const w of circuit.wires) {
+      const ax = w.a[0], ay = w.a[1], dx = w.b[0] - ax, dy = w.b[1] - ay, L2 = dx * dx + dy * dy;
+      const inner = [];
+      for (const q of pts.values()) {
+        const qx = q[0] - ax, qy = q[1] - ay;
+        if (qx * dy - qy * dx !== 0) continue;
+        const t = (qx * dx + qy * dy) / L2;
+        if (t > 0 && t < 1) inner.push([t, q]);
+      }
+      inner.sort((m, n) => m[0] - n[0]);
+      const chain = [w.a].concat(inner.map(x => x[1]), [w.b]);
+      for (let i = 0; i < chain.length - 1; i++) segs.push({ id: w.id + '#' + i, wireId: w.id, a: chain[i], b: chain[i + 1] });
+    }
+    return segs;
+  }
+
   function bulbR(P) {
     return C.BULB_RCOLD * (1 + C.BULB_BETA * Math.pow(Math.max(P, 0), C.BULB_GAMMA));
   }
@@ -108,8 +136,8 @@
     // Isrc is a current source pushing current from a→b inside the element
     // (cells use a negative value: current is pushed b(−) → a(+)).
     const elems = [];
-    for (const w of circuit.wires) {
-      elems.push({ kind: 'wire', id: w.id, a: node(w.a), b: node(w.b), G: 1 / C.WIRE_R, Isrc: 0 });
+    for (const sg of splitWires(circuit)) {
+      elems.push({ kind: 'wire', id: sg.id, wireId: sg.wireId, a: node(sg.a), b: node(sg.b), G: 1 / C.WIRE_R, Isrc: 0 });
     }
     const bulbs = [];
     for (const p of circuit.parts) {
@@ -199,7 +227,7 @@
     nodeKeys.forEach((k, i) => { out.nodes[k] = { V: V[i], shade: shade(i) }; });
     for (const e of elems) {
       const r = {
-        id: e.id, kind: e.kind, type: e.type,
+        id: e.id, kind: e.kind, type: e.type, wireId: e.wireId,
         a: nodeKeys[e.a], b: nodeKeys[e.b],
         I: e.I, V: e.V,
         shadeA: shade(e.a), shadeB: shade(e.b),
@@ -261,7 +289,7 @@
     return null;
   }
 
-  const api = { solve, terminals, key, bulbR, bulbLight, constants: C, DIRS };
+  const api = { solve, splitWires, terminals, key, bulbR, bulbLight, constants: C, DIRS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SparqedSim = api;
 })(this);

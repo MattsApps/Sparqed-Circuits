@@ -118,7 +118,7 @@
   function hex(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
   function shadeColour(t) { return rgb(mix(COL.red, COL.black, Math.min(1, Math.max(0, t)))); }
 
-  function wireColour(id) {
+  function wireColour(id) {   // id = wire segment id
     if (!showVoltage) return COL.neutral;
     const r = sim.wires[id];
     if (!r || !r.flowing || r.shadeA === null) return COL.grey;
@@ -267,8 +267,35 @@
     svg._ui = svg.querySelector('.ui');
   }
 
+  // Parameter (0..1) along segment s where it properly crosses segment t, or null.
+  function crossT(s, t) {
+    const [ax, ay] = s.a, [bx, by] = s.b, [cx, cy] = t.a, [dx, dy] = t.b;
+    const rX = bx - ax, rY = by - ay, sX = dx - cx, sY = dy - cy;
+    const den = rX * sY - rY * sX;
+    if (den === 0) return null;
+    const u = ((cx - ax) * sY - (cy - ay) * sX) / den, v = ((cx - ax) * rY - (cy - ay) * rX) / den;
+    const e = 1e-6;
+    return (u <= e || u >= 1 - e || v <= e || v >= 1 - e) ? null : u;
+  }
+  // Straight wire path with a small upside-down-U hop at each crossing.
+  // Drawn left→right (or top→bottom) so hops bulge up on flat wires and right on upright ones.
+  function wirePath(a, b, ts, r) {
+    let [ax, ay] = a, [bx, by] = b;
+    if (bx < ax || (bx === ax && by < ay)) { [ax, ay, bx, by] = [bx, by, ax, ay]; ts = ts.map(t => 1 - t); }
+    if (!ts.length) return `M${ax} ${ay} L${bx} ${by}`;
+    const len = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / len, uy = (by - ay) / len;
+    const rr = Math.min(r, len / 4);
+    let d = `M${ax} ${ay}`;
+    for (const t of ts.slice().sort((p, q) => p - q)) {
+      const px = ax + ux * t * len, py = ay + uy * t * len;
+      d += ` L${(px - ux * rr).toFixed(3)} ${(py - uy * rr).toFixed(3)} A${rr} ${rr} 0 0 1 ${(px + ux * rr).toFixed(3)} ${(py + uy * rr).toFixed(3)}`;
+    }
+    return d + ` L${bx} ${by}`;
+  }
+
   function render() {
     const path = takeover ? takeover.path : null;
+    const segs = Sim.splitWires(state);
     const dim = id => (path && !path.has(id) ? ' class="dimmed"' : '');
     for (const svg of svgs) {
       if (svg.closest('.pane').hidden) continue;
@@ -276,14 +303,19 @@
       const board = style === 'board';
       // Wires
       let w = '';
-      for (const wire of state.wires) {
-        const c = wireColour(wire.id);
-        const [ax, ay] = wire.a, [bx, by] = wire.b;
-        const glow = path && path.has(wire.id) ? `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="#ffc94d" stroke-opacity="0.55" stroke-width="${board ? 0.55 : 0.4}" stroke-linecap="round"/>` : '';
-        w += `<g${dim(wire.id)}>${glow}<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="${c}" stroke-width="${board ? 0.2 : 0.085}" stroke-linecap="round"/>` +
+      const hopR = board ? 0.32 : 0.26;
+      segs.forEach((sg, i) => {
+        const c = wireColour(sg.id);
+        const [ax, ay] = sg.a, [bx, by] = sg.b;
+        // Where this wire crosses an earlier one (without joining), it hops over it.
+        const ts = [];
+        for (let j = 0; j < i; j++) { const t = crossT(sg, segs[j]); if (t !== null) ts.push(t); }
+        const d = wirePath(sg.a, sg.b, ts, hopR);
+        const glow = path && path.has(sg.id) ? `<path d="${d}" fill="none" stroke="#ffc94d" stroke-opacity="0.55" stroke-width="${board ? 0.55 : 0.4}" stroke-linecap="round"/>` : '';
+        w += `<g${dim(sg.id)}>${glow}<path d="${d}" fill="none" stroke="${c}" stroke-width="${board ? 0.2 : 0.085}" stroke-linecap="round" stroke-linejoin="round"/>` +
           (board ? `<circle cx="${ax}" cy="${ay}" r="0.14" fill="${c}"/><circle cx="${bx}" cy="${by}" r="0.14" fill="${c}"/>` : '') + `</g>`;
-      }
-      if (!board) w += junctionDots();
+      });
+      if (!board) w += junctionDots(segs);
       svg._wires.innerHTML = w;
       // Parts
       let pb = '', lb = '';
@@ -312,10 +344,10 @@
         : '';
     }
   }
-  function junctionDots() {
+  function junctionDots(segs) {
     const count = {};
     const add = pt => { const k = pt[0] + ',' + pt[1]; count[k] = (count[k] || 0) + 1; };
-    state.wires.forEach(w => { add(w.a); add(w.b); });
+    segs.forEach(w => { add(w.a); add(w.b); });
     state.parts.forEach(p => Sim.terminals(p).forEach(add));
     let s = '';
     for (const k in count) {

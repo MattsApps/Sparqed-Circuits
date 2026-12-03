@@ -102,5 +102,23 @@ r = report('gap (no return wire)', { parts: chain(['cell', 'bulb']), wires: [] }
 check(!r.takeover, 'gap is not a takeover');
 r = report('empty board', { parts: [], wires: [] });
 
+// A part's end sitting on a wire joins it (one long top wire over two bulbs)
+{
+  const parts = [P('bulb', 4, 3, 1), P('bulb', 8, 3, 1), P('cell', 14, 3, 3)];
+  const wires = [W([4, 2], [14, 2]), W([4, 4], [8, 4]), W([8, 4], [14, 4])];
+  r = report('parallel bulbs under one long wire', { parts, wires });
+  const pb = Object.values(r.parts).filter(p => p.type === 'bulb');
+  check(pb.every(b => Math.abs(b.I) > 0.15) && Math.abs(pb[0].I - pb[1].I) < 0.01, 'both bulbs lit equally');
+}
+// Two wires that cross don't join
+{
+  const c = loop(['cell', 'bulb']);
+  const cross = W([3, 4], [3, 6]);           // crosses the return wire (5,5)-(1,5) at (3,5)
+  c.wires.push(cross);
+  r = report('wire crossing the loop', c);
+  const segs = Object.values(r.wires).filter(w => w.wireId === cross.id);
+  check(segs.length === 1 && !segs[0].flowing, 'crossing wire not joined');
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nAll checks passed');
 process.exit(fails ? 1 : 0);
